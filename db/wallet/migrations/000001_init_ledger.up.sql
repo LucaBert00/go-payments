@@ -17,3 +17,11 @@ CREATE TABLE accounts (
 );
 
 CREATE INDEX accounts_owner_id_idx ON accounts (owner_id);
+
+-- The journal: one row per movement of money.
+CREATE TABLE transactions (
+    id          uuid        PRIMARY KEY DEFAULT gen_random_uuid(),
+    description text        NOT NULL,
+    created_at  timestamptz NOT NULL DEFAULT now()
+);
+
