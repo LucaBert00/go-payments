@@ -74,3 +74,13 @@ BEGIN
     RETURN NULL;
 END;
 $$;
+
+CREATE CONSTRAINT TRIGGER transactions_balanced
+    AFTER INSERT ON transactions
+    DEFERRABLE INITIALLY DEFERRED
+    FOR EACH ROW EXECUTE FUNCTION check_transaction_balanced();
+
+CREATE CONSTRAINT TRIGGER entries_balanced
+    AFTER INSERT ON entries
+    DEFERRABLE INITIALLY DEFERRED
+    FOR EACH ROW EXECUTE FUNCTION check_transaction_balanced();
