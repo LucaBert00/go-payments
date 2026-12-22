@@ -12,6 +12,6 @@ RETURNING *;
 -- Newest first, one page at a time: pass the last id you saw as before_id.
 SELECT * FROM entries
 WHERE account_id = @account_id
-  AND entry_id < @before_id
+  AND id < @before_id
 ORDER BY id DESC
 LIMIT @page_size;
