@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"errors"
+	"go-payments/internal/platform/postgres"
 	"log/slog"
 	"net/http"
 	"os"
@@ -14,13 +15,25 @@ import (
 func main() {
 	logger := slog.New(slog.NewTextHandler(os.Stdout, nil))
 
+	dsn := os.Getenv("WALLET_DATABASE_URL")
+	if dsn == "" {
+		// Local development default: the wallet database in Docker Compose.
+		dsn = "postgres://payments:payments@localhost:5432/wallet?sslmode=disable"
+	}
+	pool, err := postgres.NewPool(context.Background(), dsn)
+	if err != nil {
+		logger.Error("connect to postgres", "err", err)
+		os.Exit(1)
+	}
+	logger.Info("connected to postgres", "max_conns", pool.Config().MaxConns)
+
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) {
 		logger.Info("health check", "remote", r.RemoteAddr)
 		w.Header().Set("Content-Type", "application/json")
 		w.Write([]byte(`{"status":"ok"}` + "\n"))
 	})
-
+	
 	srv := &http.Server{
 		Addr:              ":8081",
 		Handler:           mux,
