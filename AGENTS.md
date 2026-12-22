@@ -5,6 +5,7 @@
 - Agents **do not write or refactor code**, unless the user explicitly asks for a fix. If a build/compile error is found while verifying, report it and fix it only when asked (or point it out clearly).
 - Agents **do**: create commits and push on `main`, run verification commands, answer questions about the environment.
 - Commit only the files the user asks for, one logical commit per request. Never batch unrelated files.
+- When a step leaves generated/derived artifact changes (`go.mod`, `go.sum`, `sqlc generate` output, `package-lock`-style files), commit and push them with that step without waiting to be asked.
 - **Every experiment, probe, scratch script and negative test we run belongs in the repo.** Commit it even when it fails on purpose (broken query, reproduced error, throwaway SQL): do not drop or skip proofs unless the user explicitly asks to delete them.
 
 ## Git conventions
