@@ -4,6 +4,8 @@ import (
 	"context"
 	"fmt"
 	"go-payments/internal/wallet/walletdb"
+
+	"github.com/google/uuid"
 )
 
 // Posting is one line of a transaction: money in or out of one account.
