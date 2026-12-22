@@ -11,6 +11,38 @@ import (
 	"github.com/google/uuid"
 )
 
+const createAccount = `-- name: CreateAccount :one
+INSERT INTO accounts (owner_id, name, currency, normal_balance)
+VALUES ($1, $2, $3, $4)
+RETURNING id, owner_id, name, currency, normal_balance, created_at
+`
+
+type CreateAccountParams struct {
+	OwnerID       *uuid.UUID     `json:"owner_id"`
+	Name          string         `json:"name"`
+	Currency      string         `json:"currency"`
+	NormalBalance EntryDirection `json:"normal_balance"`
+}
+
+func (q *Queries) CreateAccount(ctx context.Context, arg CreateAccountParams) (Account, error) {
+	row := q.db.QueryRow(ctx, createAccount,
+		arg.OwnerID,
+		arg.Name,
+		arg.Currency,
+		arg.NormalBalance,
+	)
+	var i Account
+	err := row.Scan(
+		&i.ID,
+		&i.OwnerID,
+		&i.Name,
+		&i.Currency,
+		&i.NormalBalance,
+		&i.CreatedAt,
+	)
+	return i, err
+}
+
 const getAccount = `-- name: GetAccount :one
 SELECT id, owner_id, name, currency, normal_balance, created_at FROM accounts
 WHERE id = $1
@@ -78,36 +110,4 @@ func (q *Queries) ListAccountsByOwner(ctx context.Context, ownerID uuid.UUID) ([
 		return nil, err
 	}
 	return items, nil
-}
-
-const createAccount = `-- name: createAccount :one
-INSERT INTO accounts (owner_id, name, currency, normal_balance)
-VALUES ($1, $2, $3, $4)
-RETURNING id, owner_id, name, currency, normal_balance, created_at
-`
-
-type createAccountParams struct {
-	OwnerID       *uuid.UUID     `json:"owner_id"`
-	Name          string         `json:"name"`
-	Currency      string         `json:"currency"`
-	NormalBalance EntryDirection `json:"normal_balance"`
-}
-
-func (q *Queries) createAccount(ctx context.Context, arg createAccountParams) (Account, error) {
-	row := q.db.QueryRow(ctx, createAccount,
-		arg.OwnerID,
-		arg.Name,
-		arg.Currency,
-		arg.NormalBalance,
-	)
-	var i Account
-	err := row.Scan(
-		&i.ID,
-		&i.OwnerID,
-		&i.Name,
-		&i.Currency,
-		&i.NormalBalance,
-		&i.CreatedAt,
-	)
-	return i, err
 }
