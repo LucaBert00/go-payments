@@ -73,4 +73,8 @@ func main() {
 		logger.Error("shutdown failed", "err", err)
 	}
 	logger.Info("server stopped")
+
+	// Close the pool last: requests that were still finishing needed it.
+	pool.Close()
+	logger.Info("database pool closed")
 }
