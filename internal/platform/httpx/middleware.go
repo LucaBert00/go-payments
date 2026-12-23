@@ -18,3 +18,11 @@ func Chain(h http.Handler, mw ...Middleware) http.Handler {
 	}
 	return h
 }
+
+// statusRecorder is a ResponseWriter that remembers the status code and counts
+// the bytes written, which the standard ResponseWriter doesn't expose.
+type statusRecorder struct {
+	http.ResponseWriter
+	status int
+	bytes  int
+}
