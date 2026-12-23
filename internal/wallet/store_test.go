@@ -1,6 +1,7 @@
 package wallet_test
 
 import (
+	"errors"
 	"os"
 	"testing"
 
@@ -8,6 +9,7 @@ import (
 	"go-payments/internal/wallet"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgconn"
 )
 
 // newStore connects to the database in WALLET_TEST_DATABASE_URL. Without it the
@@ -80,5 +82,45 @@ func TestPostTransaction(t *testing.T) {
 	}
 	if len(entries) != 1 || entries[0].TransactionID != tx.ID {
 		t.Errorf("alice has %d entries, want 1 in transaction %s", len(entries), tx.ID)
+	}
+}
+
+func TestPostTransactionRejectsUnbalanced(t *testing.T) {
+	t.Parallel()
+	s := newStore(t)
+	alice := newAccount(t, s, "alice", wallet.Credit)
+	bob := newAccount(t, s, "bob", wallet.Credit)
+
+	// Alice pays $20, but Bob only receives $15: five dollars would vanish.
+	_, err := s.PostTransaction(t.Context(), wallet.NewTransaction{
+		Description: "alice pays bob $20",
+		Postings: []wallet.Posting{
+			{AccountID: alice, Direction: wallet.Debit, Amount: 2000, Currency: "USD"},
+			{AccountID: bob, Direction: wallet.Credit, Amount: 1500, Currency: "USD"},
+		},
+	})
+
+	var pgErr *pgconn.PgError
+	if !errors.As(err, &pgErr) || pgErr.Code != "23514" {
+		t.Fatalf("got error %v, want a check_violation (23514) from Postgres", err)
+	}
+	t.Logf("rejected by Postgres: %s", pgErr.Message)
+
+	// Atomic: the entries inserted before the failed commit were rolled back too.
+	if got := balance(t, s, alice); got != 0 {
+		t.Errorf("alice balance = %d, want 0", got)
+	}
+	if got := balance(t, s, bob); got != 0 {
+		t.Errorf("bob balance = %d, want 0", got)
+	}
+}
+
+func TestAccountNotFound(t *testing.T) {
+	t.Parallel()
+	s := newStore(t)
+
+	_, err := s.Account(t.Context(), uuid.New())
+	if !errors.Is(err, wallet.ErrAccountNotFound) {
+		t.Fatalf("got error %v, want ErrAccountNotFound", err)
 	}
 }
