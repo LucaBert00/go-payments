@@ -26,3 +26,10 @@ type statusRecorder struct {
 	status int
 	bytes  int
 }
+
+func (w *statusRecorder) WriteHeader(status int) {
+	if w.status == 0 {
+		w.status = status
+	}
+	w.ResponseWriter.WriteHeader(status)
+}
