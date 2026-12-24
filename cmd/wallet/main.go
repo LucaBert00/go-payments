@@ -58,6 +58,9 @@ func main() {
 		httpx.WriteJSON(w, r, http.StatusOK, map[string]string{"status": "ready"})
 	})
 	mux.HandleFunc("/", http.NotFound)
+	mux.HandleFunc("GET /debug/panic", func(w http.ResponseWriter, r *http.Request) {
+		panic("debug: something broke")
+	})
 
 	srv := &http.Server{
 		Addr: cfg.HTTPAddr,
