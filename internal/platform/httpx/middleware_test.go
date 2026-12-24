@@ -89,12 +89,10 @@ func TestRecover(t *testing.T) {
 	if rr.Code != http.StatusInternalServerError {
 		t.Errorf("status = %d, want 500", rr.Code)
 	}
-
 	body := decodeError(t, rr)
 	if body.Error.Code != "internal" || body.Error.RequestID == "" {
 		t.Errorf("got code %q and request ID %q", body.Error.Code, body.Error.RequestID)
 	}
-
 	if !strings.Contains(buf.String(), "something broke") {
 		t.Errorf("panic not logged: %s", buf.String())
 	}
@@ -110,7 +108,6 @@ func TestChainOrder(t *testing.T) {
 			})
 		}
 	}
-
 	h := httpx.Chain(http.NotFoundHandler(), mark("first"), mark("second"), mark("third"))
 	h.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest("GET", "/", nil))
 
