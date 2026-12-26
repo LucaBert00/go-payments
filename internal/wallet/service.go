@@ -210,13 +210,11 @@ func (s *Service) walletField(ctx context.Context, v *apperr.ValidationError, fi
 		v.Add(field, "must be a wallet ID")
 		return Account{}, nil
 	}
-
 	w, err := s.Wallet(ctx, wid)
 	if errors.Is(err, ErrWalletNotFound) {
 		v.Add(field, "no such wallet")
 		return Account{}, nil
 	}
-
 	return w, err
 }
 
