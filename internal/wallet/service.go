@@ -16,8 +16,9 @@ import (
 // we hold at our bank, one account per currency.
 const SettlementAccount = "settlement"
 
-// MaxAmount caps a single deposit, in minor units: a million dollars, or a
-// million euros. It catches typos, and keeps sums far from overflowing.
+// MaxAmount caps a single deposit or transfer, in minor units: a million
+// dollars, or a million euros. It catches typos, and keeps sums far from
+// overflowing.
 const MaxAmount = 100_000_000
 
 // ErrWalletNotFound is returned when there's no wallet with the given ID.
