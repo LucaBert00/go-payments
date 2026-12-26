@@ -108,7 +108,7 @@ func (s *Service) Balance(ctx context.Context, id uuid.UUID) (AccountBalance, er
 func (s *Service) Deposit(ctx context.Context, walletID uuid.UUID, amount Money) (Transaction, error) {
 	var v apperr.ValidationError
 	checkAmount(&v, amount.Amount)
-	
+
 	w, err := s.Wallet(ctx, walletID)
 	if err != nil {
 		return Transaction{}, err
@@ -137,6 +137,17 @@ func (s *Service) Deposit(ctx context.Context, walletID uuid.UUID, amount Money)
 			{AccountID: w.ID, Direction: Credit, Amount: amount.Amount, Currency: w.Currency},
 		},
 	})
+}
+
+// checkAmount records a problem in v if amount can't be moved: money moves in
+// positive amounts, up to MaxAmount at a time.
+func checkAmount(v *apperr.ValidationError, amount int64) {
+	switch {
+	case amount <= 0:
+		v.Add("amount", "must be a positive number of minor units, like 1050 for 10.50")
+	case amount > MaxAmount:
+		v.Add("amount", fmt.Sprintf("must be at most %d", MaxAmount))
+	}
 }
 
 // Page sizes for listing entries.
