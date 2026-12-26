@@ -159,6 +159,48 @@ type Transfer struct {
 	CreatedAt     time.Time
 }
 
+// Transfer moves money between two wallets in the same currency, as one
+// balanced transaction: a debit to the sender, a credit to the receiver.
+func (s *Service) Transfer(ctx context.Context, fromID, toID string, amount Money) (Transfer, error) {
+	var v apperr.ValidationError
+	checkAmount(&v, amount.Amount)
+	from, err := s.walletField(ctx, &v, "from", fromID)
+	if err != nil {
+		return Transfer{}, err
+	}
+	to, err := s.walletField(ctx, &v, "to", toID)
+	if err != nil {
+		return Transfer{}, err
+	}
+
+	// Compare the wallets only when both exist.
+	if from.ID != uuid.Nil && to.ID != uuid.Nil {
+		switch {
+		case from.ID == to.ID:
+			v.Add("to", "must be a different wallet")
+		case to.Currency != from.Currency:
+			v.Add("to", "must be a "+from.Currency+" wallet, like from")
+		case amount.Currency != from.Currency:
+			v.Add("currency", "must match the wallets' currency, "+from.Currency)
+		}
+	}
+	if err := v.Err(); err != nil {
+		return Transfer{}, err
+	}
+
+	tx, err := s.store.Transfer(ctx, from.ID, to.ID, amount.Amount, amount.Currency)
+	if err != nil {
+		return Transfer{}, err
+	}
+	return Transfer{
+		TransactionID: tx.ID,
+		From:          from.ID,
+		To:            to.ID,
+		Amount:        amount,
+		CreatedAt:     tx.CreatedAt,
+	}, nil
+}
+
 // Page sizes for listing entries.
 const (
 	DefaultPageSize = 20
