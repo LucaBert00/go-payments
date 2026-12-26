@@ -107,12 +107,8 @@ func (s *Service) Balance(ctx context.Context, id uuid.UUID) (AccountBalance, er
 // at our bank, and a credit to the wallet, which now owes it to the customer.
 func (s *Service) Deposit(ctx context.Context, walletID uuid.UUID, amount Money) (Transaction, error) {
 	var v apperr.ValidationError
-	switch {
-	case amount.Amount <= 0:
-		v.Add("amount", "must be a positive number of minor units, like 1050 for 10.50")
-	case amount.Amount > MaxAmount:
-		v.Add("amount", fmt.Sprintf("must be at most %d", MaxAmount))
-	}
+	checkAmount(&v, amount.Amount)
+	
 	w, err := s.Wallet(ctx, walletID)
 	if err != nil {
 		return Transaction{}, err
