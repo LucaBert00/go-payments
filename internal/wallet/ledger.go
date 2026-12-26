@@ -42,14 +42,14 @@ func (s *Store) inTx(ctx context.Context, fn func(q *walletdb.Queries) error) er
 	if err := fn(s.q.WithTx(tx)); err != nil {
 		return err
 	}
-	// Deferred constraints, ike our balance check, run here, at commit.
+	// Deferred constraints, like our balance check, run here, at commit.
 	if err := tx.Commit(ctx); err != nil {
 		return fmt.Errorf("commit: %w", err)
 	}
 	return nil
 }
 
-// Postiransaction recoras a transaction ano all of its entries atomically:
+// PostTransaction records a transaction and all of its entries atomically:
 // either every entry is stored, or none are. Postgres rejects the whole thing
 // at commit if its debits and credits don't balance.
 func (s *Store) PostTransaction(ctx context.Context, nt NewTransaction) (Transaction, error) {
@@ -61,6 +61,30 @@ func (s *Store) PostTransaction(ctx context.Context, nt NewTransaction) (Transac
 	})
 	if err != nil {
 		return Transaction{}, fmt.Errorf("post transaction: %w", err)
+	}
+	return posted, nil
+}
+
+// insertTransaction inserts a transaction and its entries with q, which must
+// be bound to a database transaction: on its own, it isn't atomic.
+func insertTransaction(ctx context.Context, q *walletdb.Queries, nt NewTransaction) (Transaction, error) {
+	journal, err := q.CreateTransaction(ctx, nt.Description)
+	if err != nil {
+		return Transaction{}, fmt.Errorf("insert transaction: %w", err)
+	}
+	posted := Transaction{Transaction: journal}
+	for _, p := range nt.Postings {
+		entry, err := q.CreateEntry(ctx, walletdb.CreateEntryParams{
+			TransactionID: journal.ID,
+			AccountID:     p.AccountID,
+			Direction:     p.Direction,
+			Amount:        p.Amount,
+			Currency:      p.Currency,
+		})
+		if err != nil {
+			return Transaction{}, fmt.Errorf("insert entry: %w", err)
+		}
+		posted.Entries = append(posted.Entries, entry)
 	}
 	return posted, nil
 }
