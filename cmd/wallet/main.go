@@ -8,6 +8,7 @@ import (
 	"go-payments/internal/platform/httpx"
 	"go-payments/internal/platform/logging"
 	"go-payments/internal/platform/postgres"
+	"go-payments/internal/wallet"
 	"log/slog"
 	"net/http"
 	"os"
@@ -58,6 +59,11 @@ func main() {
 		httpx.WriteJSON(w, r, http.StatusOK, map[string]string{"status": "ready"})
 	})
 	mux.HandleFunc("/", http.NotFound)
+
+	// The wallet API, and a JSON 404 for everything else.
+	svc := wallet.NewService(wallet.NewStore(pool))
+	wallet.NewHandler(svc).Register(mux)
+	mux.HandleFunc("/", httpx.NotFound)
 
 	srv := &http.Server{
 		Addr: cfg.HTTPAddr,
