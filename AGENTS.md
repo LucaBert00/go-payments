@@ -3,6 +3,7 @@
 ## Division of labour (read first)
 - **The user writes all application code and edits `docker-compose.yaml` themselves.** They are following a video tutorial step by step.
 - Agents **do not write or refactor code**, unless the user explicitly asks for a fix. If a build/compile error is found while verifying, report it and fix it only when asked (or point it out clearly).
+- **Never add missing pieces to the user's pasted code.** If a paste omits functions, fields, types, imports or other pieces, do not invent or add them: report what is missing and leave it for the user to add. Only repair formatting/garbled syntax of what the user actually wrote.
 - Agents **do**: create commits and push on `main`, run verification commands, answer questions about the environment.
 - Commit only the files the user asks for, one logical commit per request. Never batch unrelated files.
 - When a step leaves generated/derived artifact changes (`go.mod`, `go.sum`, `sqlc generate` output, `package-lock`-style files), commit and push them with that step without waiting to be asked.
