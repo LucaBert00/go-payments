@@ -8,6 +8,7 @@ import (
 	"go-payments/internal/platform/apperr"
 	"regexp"
 	"strconv"
+	"time"
 
 	"github.com/google/uuid"
 )
@@ -148,6 +149,14 @@ func checkAmount(v *apperr.ValidationError, amount int64) {
 	case amount > MaxAmount:
 		v.Add("amount", fmt.Sprintf("must be at most %d", MaxAmount))
 	}
+}
+
+// A Transfer is money that moved from one wallet to another
+type Transfer struct {
+	TransactionID uuid.UUID
+	From, To      uuid.UUID
+	Amount        Money
+	CreatedAt     time.Time
 }
 
 // Page sizes for listing entries.
