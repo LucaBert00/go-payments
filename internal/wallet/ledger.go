@@ -3,6 +3,7 @@ package wallet
 import (
 	"context"
 	"fmt"
+	"go-payments/internal/platform/postgres"
 	"go-payments/internal/wallet/walletdb"
 
 	"github.com/google/uuid"
@@ -30,8 +31,17 @@ type Transaction struct {
 }
 
 // inTx runs fn inside a database transaction, handing it queries bound to that
-// transaction. It commits when fn returns nil, and rolls back otherwise.
+// transaction. It commits when fn returns nil, and rolls back otherwise. If the
+// transaction collides with another one, all of it runs again, fn included.
 func (s *Store) inTx(ctx context.Context, fn func(q *walletdb.Queries) error) error {
+	return postgres.Retry(ctx, func() error {
+		return s.tryTx(ctx, fn)
+	})
+}
+
+// tryTx runs fn inside a database transaction, handing it queries bound to that
+// transaction. It commits when fn returns nil, and rolls back otherwise.
+func (s *Store) tryTx(ctx context.Context, fn func(q *walletdb.Queries) error) error {
 	tx, err := s.pool.BeginTx(ctx, pgx.TxOptions{IsoLevel: pgx.RepeatableRead})
 	if err != nil {
 		return fmt.Errorf("begin: %w", err)
