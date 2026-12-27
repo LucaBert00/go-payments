@@ -18,6 +18,14 @@ var ErrInsufficientFunds = apperr.NewRule("insufficient_funds", "insufficient fu
 func (s *Store) Transfer(ctx context.Context, from, to uuid.UUID, amount int64, currency string) (Transaction, error) {
 	var posted Transaction
 	err := s.inTx(ctx, func(q *walletdb.Queries) error {
+		// Lock both accounts until we commit. Another transfer that touches
+		// either one waits right here, so the balance below stays true.
+		for _, id := range []uuid.UUID{from, to} {
+			if _, err := q.LockAccount(ctx, id); err != nil {
+				return fmt.Errorf("lock account %s: %w", id, err)
+			}
+		}
+
 		b, err := q.GetAccountBalance(ctx, from)
 		if err != nil {
 			return fmt.Errorf("get balance %s: %w", from, err)
