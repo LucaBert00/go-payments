@@ -42,7 +42,10 @@ func (s *Store) inTx(ctx context.Context, fn func(q *walletdb.Queries) error) er
 // tryTx runs fn inside a database transaction, handing it queries bound to that
 // transaction. It commits when fn returns nil, and rolls back otherwise.
 func (s *Store) tryTx(ctx context.Context, fn func(q *walletdb.Queries) error) error {
-	tx, err := s.pool.BeginTx(ctx, pgx.TxOptions{IsoLevel: pgx.RepeatableRead})
+	// Our row locks rely on READ COMMITTED: every statement sees all the work
+	// committed before it started, even work we just waited for. Ask for it,
+	// so a different default on the server can't quietly break that.
+	tx, err := s.pool.BeginTx(ctx, pgx.TxOptions{IsoLevel: pgx.ReadCommitted})
 	if err != nil {
 		return fmt.Errorf("begin: %w", err)
 	}
