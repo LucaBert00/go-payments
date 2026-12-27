@@ -165,6 +165,8 @@ func (h *Handler) transfer(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
+	// For this demo only: a slow network, after the money already moved.
+	time.Sleep(2 * time.Second)
 	httpx.WriteJSON(w, r, http.StatusCreated, transferResponse{
 		TransactionID: tr.TransactionID,
 		From:          tr.From,
