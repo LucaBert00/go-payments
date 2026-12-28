@@ -5,7 +5,10 @@
 package idempotency
 
 import (
+	"crypto/sha256"
+	"fmt"
 	"go-payments/internal/platform/httpx"
+	"net/http"
 )
 
 // The headers: the key a client sends, and the one that marks a replay.
@@ -39,12 +42,10 @@ func NewKey(r *http.Request, scope string, req any) (Key, error) {
 	if value == "" || len(value) > 255 {
 		return Key{}, ErrKeyRequired
 	}
-
 	fp, err := Fingerprint(r.Method, r.URL.Path, req)
 	if err != nil {
 		return Key{}, err
 	}
-
 	return Key{Scope: scope, Value: value, Fingerprint: fp}, nil
 }
 
@@ -56,7 +57,6 @@ func Fingerprint(method, path string, req any) ([]byte, error) {
 	if err != nil {
 		return nil, fmt.Errorf("fingerprint: %w", err)
 	}
-
 	h := sha256.New()
 	fmt.Fprintf(h, "%s %s\n", method, path)
 	h.Write(body)
@@ -76,7 +76,6 @@ func JSON(status int, v any) (Response, error) {
 	if err != nil {
 		return Response{}, fmt.Errorf("encode response: %w", err)
 	}
-
 	return Response{Status: status, Body: append(body, '\n')}, nil
 }
 
@@ -86,7 +85,6 @@ func (resp Response) Write(w http.ResponseWriter) {
 	if resp.Replayed {
 		w.Header().Set(ReplayedHeader, "true")
 	}
-
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(resp.Status)
 	w.Write(resp.Body)
