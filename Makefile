@@ -24,12 +24,23 @@ migrate-new:
 generate:
 	@sqlc generate
 
-# Integration tests use the local Docker Postgres. Without this URL they skip.
-WALLET_TEST_DATABASE_URL ?= postgres://payments:payments@localhost:5432/wallet?sslmode=disable
+# Integration tests use a separate local database. Direct go test skips them
+# when WALLET_TEST_DATABASE_URL is unset.
+WALLET_TEST_LOCAL_URL := postgres://payments:payments@localhost:5432/wallet_test?sslmode=disable
+WALLET_TEST_DATABASE_URL ?= $(WALLET_TEST_LOCAL_URL)
 export WALLET_TEST_DATABASE_URL
 
 # Run part of the suite with PKGS=./internal/wallet TESTFLAGS='-run Transfer'.
 PKGS ?= ./...
+
+.PHONY: test-db
+test-db:
+	@docker compose exec -T postgres psql -U payments -d postgres -v ON_ERROR_STOP=1 -f - < db/wallet/test/create_database.sql
+	@migrate -path db/wallet/migrations -database "$(WALLET_TEST_LOCAL_URL)" up
+
+ifeq ($(WALLET_TEST_DATABASE_URL),$(WALLET_TEST_LOCAL_URL))
+test: test-db
+endif
 
 test:
 	@go test -count=1 $(TESTFLAGS) $(PKGS)
