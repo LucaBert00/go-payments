@@ -9,6 +9,7 @@ import (
 	"go-payments/internal/platform/idempotency"
 	"go-payments/internal/platform/logging"
 	"go-payments/internal/platform/postgres"
+	"go-payments/internal/platform/redis"
 	"go-payments/internal/wallet"
 	"log/slog"
 	"net/http"
@@ -45,6 +46,19 @@ func main() {
 	}
 	logger.Info("connected to postgres", "max_conns", pool.Config().MaxConns)
 
+	// Redis is only a cache in front of Postgres. If it's down, we start
+	// anyway, without the cache, and use it as soon as it's back.
+	rdb, err := redis.NewClient(cfg.RedisURL)
+	if err != nil {
+		logger.Error("connect to redis", "err", err)
+		os.Exit(1)
+	}
+	if err := rdb.Ping(context.Background()).Err(); err != nil {
+		logger.Warn("redis unreachable, idempotency keys use postgres only", "err", err)
+	} else {
+		logger.Info("connected to redis")
+	}
+
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteJSON(w, r, http.StatusOK, map[string]string{"status": "ok"})
@@ -63,7 +77,7 @@ func main() {
 
 	// The wallet API, and a JSON 404 for everything else.
 	svc := wallet.NewService(wallet.NewStore(pool))
-	keys := idempotency.NewStore(pool)
+	keys := idempotency.NewStore(pool, rdb)
 	wallet.NewHandler(svc, keys).Register(mux)
 	mux.HandleFunc("/", httpx.NotFound)
 
@@ -105,5 +119,6 @@ func main() {
 
 	// Close the pool last: requests that were still finishing needed it.
 	pool.Close()
-	logger.Info("database pool closed")
+	rdb.Close()
+	logger.Info("database pool and redis client closed")
 }
