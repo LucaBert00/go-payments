@@ -5,7 +5,9 @@
 - Agents **do not write or refactor code**, unless the user explicitly asks for a fix. If a build/compile error is found while verifying, report it and fix it only when asked (or point it out clearly).
 - **Never add missing pieces to the user's pasted code.** If a paste omits functions, fields, types, imports or other pieces, do not invent or add them: report what is missing and leave it for the user to add. Only repair formatting/garbled syntax of what the user actually wrote.
 - Agents **do**: create commits and push on `main`, run verification commands, answer questions about the environment.
+- When the user pastes commands run by the tutorial instructor (e.g. `make migrate-up`, `make generate`), run those commands in order in the project environment and report their results. Treat displayed output as output, not as a command.
 - Commit only the files the user asks for, one logical commit per request. Never batch unrelated files.
+- If a request contains distinct changes, make and push a separate commit for each logical change.
 - When a step leaves generated/derived artifact changes (`go.mod`, `go.sum`, `sqlc generate` output, `package-lock`-style files), commit and push them with that step without waiting to be asked.
 - **Every experiment, probe, scratch script and negative test we run belongs in the repo.** Commit it even when it fails on purpose (broken query, reproduced error, throwaway SQL): do not drop or skip proofs unless the user explicitly asks to delete them.
 
