@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"go-payments/internal/platform/config"
 	"go-payments/internal/platform/httpx"
+	"go-payments/internal/platform/idempotency"
 	"go-payments/internal/platform/logging"
 	"go-payments/internal/platform/postgres"
 	"go-payments/internal/wallet"
@@ -62,7 +63,8 @@ func main() {
 
 	// The wallet API, and a JSON 404 for everything else.
 	svc := wallet.NewService(wallet.NewStore(pool))
-	wallet.NewHandler(svc).Register(mux)
+	keys := idempotency.NewStore(pool)
+	wallet.NewHandler(svc, keys).Register(mux)
 	mux.HandleFunc("/", httpx.NotFound)
 
 	srv := &http.Server{
@@ -78,6 +80,9 @@ func main() {
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
+
+	// Forget expired idempotency keys, once an hour.
+	go keys.Cleanup(ctx, time.Hour)
 
 	go func() {
 		logger.Info("wallet service listening", "addr", srv.Addr)
