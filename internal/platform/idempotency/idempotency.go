@@ -6,6 +6,7 @@ package idempotency
 
 import (
 	"crypto/sha256"
+	"encoding/json"
 	"fmt"
 	"go-payments/internal/platform/httpx"
 	"net/http"
