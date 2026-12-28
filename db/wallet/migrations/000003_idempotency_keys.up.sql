@@ -7,9 +7,9 @@ CREATE TABLE idempotency_keys (
     scope text NOT NULL,
     key text NOT NULL,
     -- SHA-256 of the method, the path and the canonical body
-    fingerprint bytea NOT NULL,
-    status text NOT NULL DEFAULT 'in_progress'
-        CHECK (status IN ('in_progress', 'completed')),
+    fingerprint     bytea       NOT NULL,
+    status          text        NOT NULL DEFAULT 'in_progress'
+                                CHECK (status IN ('in_progress', 'completed')),
     -- the response we sent, replayed byte for byte
     response_code integer,
     response_body bytea,
