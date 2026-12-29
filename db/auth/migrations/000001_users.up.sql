@@ -5,12 +5,12 @@ BEGIN;
 CREATE EXTENSION IF NOT EXISTS citext;
 
 CREATE TABLE users (
-    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-    email citext NOT NULL UNIQUE CHECK (length(email) <= 254),
+    id            uuid        PRIMARY KEY DEFAULT gen_random_uuid(),
+    email         citext      NOT NULL UNIQUE CHECK (length(email) <= 254),
     -- argon2id, in the PHC string format: the parameters, the salt and the
     -- hash, in one string. Never the password itself.
-    password_hash text NOT NULL,
-    created_at timestamptz NOT NULL DEFAULT now()
+    password_hash text        NOT NULL,
+    created_at    timestamptz NOT NULL DEFAULT now()
 );
 
 COMMIT;
