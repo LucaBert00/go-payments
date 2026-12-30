@@ -11,6 +11,20 @@
 - When a step leaves generated/derived artifact changes (`go.mod`, `go.sum`, `sqlc generate` output, `package-lock`-style files), commit and push them with that step without waiting to be asked.
 - **Every experiment, probe, scratch script and negative test we run belongs in the repo.** Commit it even when it fails on purpose (broken query, reproduced error, throwaway SQL): do not drop or skip proofs unless the user explicitly asks to delete them.
 
+## Tutorial and reference repo
+- The user follows the video course *Build a Production-Grade Payments Backend with Go Microservices* (https://www.youtube.com/watch?v=AVy0hy4qSnQ) lesson by lesson.
+- Reference repo: `https://github.com/dev-marker/payments` — one branch per episode (`ep01`…`ep24`); branch `epNN` holds the code **at the end of episode N**, i.e. where episode N+1 begins. We are currently following episode 8 (auth service), reference branch `ep08`.
+- Take file contents from the reference repo instead of transcribing the video: `git -C "$env:LOCALAPPDATA\Temp\opencode\payments-upstream" show origin/ep08:<path>` (clone/fetch the repo there if missing). Upstream module is `github.com/fiston-user/payments`; adapt imports to our module `go-payments`.
+- Episode branches contain only the end-of-episode state, not intermediate steps: the user tells which file/step comes next from the video; the content comes from the branch.
+- Never overwrite or auto-apply upstream files without the user's request; report any difference from what the user pasted.
+
+## Commit and push granularity (mirror the tutorial)
+- One commit per single logical step shown in the lesson: usually **one new file** or **one meaningful edit to one existing file**. Never squash several steps or files into a single commit.
+- Multiple files in one commit only when the step itself is one unit: tool-generated artifacts (`go.mod` + `go.sum`, all files emitted by `sqlc generate`), paired scaffolding written together (a migration `.up.sql` + `.down.sql` pair), or one fix touching two files for the same reason.
+- **Push after every commit** — the user keeps many commit+push cycles per lesson; never batch pushes across steps unless the user says so.
+- Message format: English, Conventional Commits, `type(scope): imperative summary`. Observed types: `feat` (new feature/code), `fix`, `test` (test files), `chore` (scaffolding, config, deps, generated code), `docs`, `style` (formatting only), `refactor`, `revert`. Scope is the package/area (`auth`, `wallet`, `platform`, `db`, `docker`, `ide`, …); omit when cross-cutting.
+- Run the relevant check before pushing (`go test ./<pkg>/`, `go vet ./...`, etc.) when the step produces runnable/testable code.
+
 ## Git conventions
 - Repo: `github.com/LucaBert00/go-payments` (public), default branch `main`, push directly to `main`.
 - Commit messages: English, Conventional Commits style — `chore: ...`, `chore(docker): ...`, `chore(ide): ...`, `docs: ...`.
