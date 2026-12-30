@@ -17,6 +17,7 @@
 - Take file contents from the reference repo instead of transcribing the video: `git -C "$env:LOCALAPPDATA\Temp\opencode\payments-upstream" show origin/ep08:<path>` (clone/fetch the repo there if missing). Upstream module is `github.com/fiston-user/payments`; adapt imports to our module `go-payments`.
 - Episode branches contain only the end-of-episode state, not intermediate steps: the user tells which file/step comes next from the video; the content comes from the branch.
 - Never overwrite or auto-apply upstream files without the user's request; report any difference from what the user pasted.
+- When installing dependencies, use the latest release (`go get <module>@latest`), even if the video shows an older version.
 
 ## Commit and push granularity (mirror the tutorial)
 - One commit per single logical step shown in the lesson: usually **one new file** or **one meaningful edit to one existing file**. Never squash several steps or files into a single commit.
