@@ -7,6 +7,7 @@ import (
 	"crypto/rand"
 	"errors"
 	"fmt"
+	"log/slog"
 	"net/mail"
 	"strings"
 	"time"
@@ -147,4 +148,79 @@ func (s *Service) issue(
 		return Tokens{}, fmt.Errorf("store refresh token: %w", err)
 	}
 	return Tokens{Access: access, ExpiresIn: s.signer.ttl, Refresh: refresh}, nil
+}
+
+// Refresh trades a refresh token for a new pair, and retires the old one, so
+// each refresh token works once. If a retired token comes back, two parties
+// hold copies of it, and we can't tell which one is the thief: we revoke its
+// whole family, and the user logs in again.
+func (s *Service) Refresh(ctx context.Context, token string) (Tokens, error) {
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		return Tokens{}, fmt.Errorf("begin: %w", err)
+	}
+	defer tx.Rollback(ctx)
+	q := s.q.WithTx(tx)
+
+	// The row lock makes two refreshes with the same token take turns: the
+	// second one sees that the first one rotated it.
+	old, err := q.GetRefreshTokenForUpdate(ctx, hashToken(token))
+	if errors.Is(err, pgx.ErrNoRows) {
+		return Tokens{}, ErrInvalidRefreshToken
+	}
+	if err != nil {
+		return Tokens{}, fmt.Errorf("get refresh token: %w", err)
+	}
+
+	switch {
+	case old.RevokedAt.Valid || !old.ExpiresAt.After(time.Now()):
+		return Tokens{}, ErrInvalidRefreshToken
+	case old.RotatedAt.Valid:
+		// Reuse. Revoke the family, and commit that, even though we fail.
+		n, err := q.RevokeFamily(ctx, old.FamilyID)
+		if err != nil {
+			return Tokens{}, fmt.Errorf("revoke family: %w", err)
+		}
+		if err := tx.Commit(ctx); err != nil {
+			return Tokens{}, fmt.Errorf("commit: %w", err)
+		}
+		slog.WarnContext(ctx, "refresh token reused, family revoked",
+			"user_id", old.UserID, "family_id", old.FamilyID, "revoked", n)
+		return Tokens{}, ErrInvalidRefreshToken
+	}
+
+	// Rotate: retire the old token, and issue its successor in the same family.
+	if err := q.RotateRefreshToken(ctx, old.ID); err != nil {
+		return Tokens{}, fmt.Errorf("rotate refresh token: %w", err)
+	}
+	tokens, err := s.issue(ctx, q, old.UserID, old.FamilyID, &old.ID)
+	if err != nil {
+		return Tokens{}, err
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return Tokens{}, fmt.Errorf("commit: %w", err)
+	}
+	return tokens, nil
+}
+
+// Logout ends the session that token belongs to, by revoking its family. An
+// unknown token is not an error: the session is over either way. Access
+// tokens already issued keep working until they expire.
+func (s *Service) Logout(ctx context.Context, token string) error {
+	if _, err := s.q.RevokeFamilyOf(ctx, hashToken(token)); err != nil {
+		return fmt.Errorf("revoke family: %w", err)
+	}
+	return nil
+}
+
+// User returns the user with the given ID.
+func (s *Service) User(ctx context.Context, id uuid.UUID) (User, error) {
+	u, err := s.q.GetUser(ctx, id)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return User{}, ErrUserNotFound
+	}
+	if err != nil {
+		return User{}, fmt.Errorf("get user: %w", err)
+	}
+	return toUser(u), nil
 }
