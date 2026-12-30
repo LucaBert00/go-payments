@@ -6,11 +6,10 @@ import (
 	"fmt"
 	"go-payments/internal/platform/config"
 	"go-payments/internal/platform/httpx"
-	"go-payments/internal/platform/idempotency"
 	"go-payments/internal/platform/logging"
 	"go-payments/internal/platform/postgres"
-	"go-payments/internal/platform/redis"
 	"go-payments/internal/auth"
+	"go-payments/internal/platform/authn"
 	"log/slog"
 	"net/http"
 	"os"
@@ -46,18 +45,14 @@ func main() {
 	}
 	logger.Info("connected to postgres", "max_conns", pool.Config().MaxConns)
 
-	// Redis is only a cache in front of Postgres. If it's down, we start
-	// anyway, without the cache, and use it as soon as it's back.
-	rdb, err := redis.NewClient(cfg.RedisURL)
+	// The private key signs access tokens. Without it, we can't do our job.
+	key, err := auth.ReadPrivateKey(cfg.PrivateKeyFile)
 	if err != nil {
-		logger.Error("connect to redis", "err", err)
+		logger.Error("read signing key", "err", err)
 		os.Exit(1)
 	}
-	if err := rdb.Ping(context.Background()).Err(); err != nil {
-		logger.Warn("redis unreachable, idempotency keys use postgres only", "err", err)
-	} else {
-		logger.Info("connected to redis")
-	}
+	signer := auth.NewSigner(key, cfg.AccessTTL)
+	logger.Info("signing key loaded", "kid", authn.KeyID(signer.PublicKey()))
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) {
@@ -73,12 +68,10 @@ func main() {
 		}
 		httpx.WriteJSON(w, r, http.StatusOK, map[string]string{"status": "ready"})
 	})
-	mux.HandleFunc("/", http.NotFound)
 
 	// The auth API, and a JSON 404 for everything else.
-	svc := auth.NewService(auth.NewStore(pool))
-	keys := idempotency.NewStore(pool, rdb)
-	auth.NewHandler(svc, keys).Register(mux)
+	svc := auth.NewService(pool, signer, cfg.RefreshTTL)
+	auth.NewHandler(svc, authn.NewVerifier(signer.PublicKey())).Register(mux)
 	mux.HandleFunc("/", httpx.NotFound)
 
 	srv := &http.Server{
@@ -94,9 +87,6 @@ func main() {
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
-
-	// Forget expired idempotency keys, once an hour.
-	go keys.Cleanup(ctx, time.Hour)
 
 	go func() {
 		logger.Info("auth service listening", "addr", srv.Addr)
@@ -119,6 +109,5 @@ func main() {
 
 	// Close the pool last: requests that were still finishing needed it.
 	pool.Close()
-	rdb.Close()
-	logger.Info("database pool and redis client closed")
+	logger.Info("database pool closed")
 }
