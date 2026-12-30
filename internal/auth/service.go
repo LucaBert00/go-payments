@@ -124,3 +124,27 @@ func (s *Service) Login(ctx context.Context, email, password string) (Tokens, er
 	}
 	return s.issue(ctx, s.q, u.ID, uuid.New(), nil)
 }
+
+// issue makes a new pair of tokens for a user: an access token, and a refresh
+// token in family. parent is the refresh token it replaces, or nil.
+func (s *Service) issue(
+	ctx context.Context, q *authdb.Queries, userID, family uuid.UUID, parent *uuid.UUID,
+) (Tokens, error) {
+	now := time.Now()
+	access, err := s.signer.Issue(userID, now)
+	if err != nil {
+		return Tokens{}, err
+	}
+	refresh := newRefreshToken()
+	err = q.CreateRefreshToken(ctx, authdb.CreateRefreshTokenParams{
+		UserID:    userID,
+		TokenHash: hashToken(refresh),
+		FamilyID:  family,
+		ParentID:  parent,
+		ExpiresAt: now.Add(s.refreshTTL),
+	})
+	if err != nil {
+		return Tokens{}, fmt.Errorf("store refresh token: %w", err)
+	}
+	return Tokens{Access: access, ExpiresIn: s.signer.ttl, Refresh: refresh}, nil
+}
