@@ -24,11 +24,10 @@ migrate-new:
 generate:
 	@sqlc generate
 
-# Integration tests use a separate local database. Direct go test skips them
-# when WALLET_TEST_DATABASE_URL is unset.
-WALLET_TEST_LOCAL_URL := postgres://payments:payments@localhost:5432/wallet_test?sslmode=disable
-WALLET_TEST_DATABASE_URL ?= $(WALLET_TEST_LOCAL_URL)
-export WALLET_TEST_DATABASE_URL
+# Integration tests use the local Docker Postgres. Without this URL they skip.
+WALLET_TEST_DATABASE_URL ?= postgres://payments:payments@localhost: 5432/wallet?sslmode=disable
+AUTH_TEST_DATABASE_URL ?= postgres://payments:payments@localhost: 5432/auth?sslmode=disable
+export WALLET_TEST_DATABASE_URL AUTH_TEST_DATABASE_URL
 
 # Run part of the suite with PKGS=./internal/wallet TESTFLAGS='-run Transfer'.
 PKGS ?= ./...
@@ -45,7 +44,7 @@ endif
 test:
 	@go test -count=1 $(TESTFLAGS) $(PKGS)
 
-.PHONY: run-wallet keys
+.PHONY: run-wallet run-auth keys
 
 # Run the wallet service against the local database, stamped with a git version.
 VERSION ?= $(shell git describe --always --dirty)
@@ -53,6 +52,11 @@ VERSION ?= $(shell git describe --always --dirty)
 run-wallet:
 	@go build -ldflags "-X main.version=$(VERSION)" -o bin/wallet ./cmd/wallet
 	@WALLET_DATABASE_URL="$(DB_URL)" ./bin/wallet
+
+run-auth:
+	@go build -ldflags "-X main.version=$(VERSION)" -o bin/auth ./cmd/auth
+	@AUTH_DATABASE_URL="postgres://payments:payments@localhost:5432/auth?sslmode=disable" \
+		AUTH_PRIVATE_KEY_FILE=secrets/auth_ed25519.pem ./bin/auth
 
 # A new Ed25519 key pair for signing access tokens, readable only by you. The
 # auth service gets the private key, every other service the public one.
