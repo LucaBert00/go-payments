@@ -13,10 +13,6 @@ service WalletService {
   rpc GetWallet(GetWalletRequest) returns (GetWalletResponse);
   // GetBalance returns a wallet's balance, derived from its ledger entries.
   rpc GetBalance(GetBalanceRequest) returns (GetBalanceResponse);
-  // Transfer moves money between two wallets in the same currency. It runs
-  // once per idempotency key: a retry with the same key returns the first
-  // response, and moves nothing.
-  rpc Transfer(TransferRequest) returns (TransferResponse);
 }
 
 // Money is an amount in minor units of a currency, like cents. Never a float.
@@ -33,4 +29,21 @@ message Wallet {
   string owner_id = 2;
   string currency = 3;
   google.protobuf.Timestamp create_time = 4;
+}
+
+message GetWalletRequest {
+  string wallet_id = 1;
+}
+
+message GetWalletResponse {
+  Wallet wallet = 1;
+}
+
+message GetBalanceRequest {
+  string wallet_id = 1;
+}
+
+message GetBalanceResponse {
+  string wallet_id = 1;
+  Money balance = 2;
 }
