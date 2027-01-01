@@ -115,3 +115,15 @@ func Shutdown(ctx context.Context, s *grpc.Server) {
 		s.Stop()
 	}
 }
+
+// PropagateRequestID is a client interceptor that sends the request ID in ctx
+// along with every RPC, so one ID follows a request across services.
+func PropagateRequestID(
+	ctx context.Context, method string, req, reply any,
+	cc *grpc.ClientConn, invoker grpc.UnaryInvoker, opts ...grpc.CallOption,
+) error {
+	if id := httpx.RequestIDFrom(ctx); id != "" {
+		ctx = metadata.AppendToOutgoingContext(ctx, requestIDKey, id)
+	}
+	return invoker(ctx, method, req, reply, cc, opts...)
+}
