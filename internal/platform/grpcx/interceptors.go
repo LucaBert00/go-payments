@@ -100,3 +100,18 @@ func Errors(
 	}
 	return nil, s.Err()
 }
+
+// Shutdown stops s gracefully: it stops taking new RPCs, and waits for the
+// running ones to finish. If ctx ends first, it cancels them.
+func Shutdown(ctx context.Context, s *grpc.Server) {
+	done := make(chan struct{})
+	go func() {
+		s.GracefulStop()
+		close(done)
+	}()
+	select {
+	case <-done:
+	case <-ctx.Done():
+		s.Stop()
+	}
+}
