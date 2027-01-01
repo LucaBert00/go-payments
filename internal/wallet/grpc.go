@@ -56,7 +56,7 @@ func (s *GRPCServer) GetWallet(
 	if err != nil {
 		return nil, err
 	}
-	acc, err := s.svc.Wallet(ctx, id)
+	acc, err := s.svc.As(caller(ctx)).Wallet(ctx, id)
 	if err != nil {
 		return nil, err
 	}
@@ -79,7 +79,7 @@ func (s *GRPCServer) GetBalance(
 	if err != nil {
 		return nil, err
 	}
-	b, err := s.svc.Balance(ctx, id)
+	b, err := s.svc.As(caller(ctx)).Balance(ctx, id)
 	if err != nil {
 		return nil, err
 	}
@@ -99,7 +99,7 @@ func (s *GRPCServer) Transfer(
 	}
 	amount := Money{Amount: req.GetAmount().GetAmountMinor(), Currency: req.GetAmount().GetCurrency()}
 	stored, err := s.keys.Run(ctx, key, func(tx pgx.Tx) (idempotency.Response, error) {
-		tr, err := s.svc.WithTx(tx).Transfer(ctx, req.GetFromWalletId(), req.GetToWalletId(), amount)
+		tr, err := s.svc.As(caller(ctx)).WithTx(tx).Transfer(ctx, req.GetFromWalletId(), req.GetToWalletId(), amount)
 		if err != nil {
 			return idempotency.Response{}, err
 		}
